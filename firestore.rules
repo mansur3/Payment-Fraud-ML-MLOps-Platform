@@ -1,0 +1,355 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'mansurdewan26@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // 3. Entity Validation Blueprints (Strict Schema + Bounds synced with firebase-blueprint.json)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.displayName, 1, 100)
+        && isValidString(data.email, 3, 200)
+        && data.role in ['analyst', 'ml_engineer', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && isValidId(data.grantedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFraudAlert(data) {
+      return data.keys().hasAll([
+          'alertId', 'ownerId', 'transactionId', 'amount', 'currency',
+          'merchantName', 'merchantCategory', 'cardToken', 'country',
+          'riskScore', 'decision', 'triageStatus', 'modelVersionId',
+          'topReason', 'analystNotes', 'triagedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'alertId', 'ownerId', 'transactionId', 'amount', 'currency',
+          'merchantName', 'merchantCategory', 'cardToken', 'country',
+          'riskScore', 'decision', 'triageStatus', 'modelVersionId',
+          'topReason', 'analystNotes', 'triagedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.alertId)
+        && isValidId(data.ownerId)
+        && isValidId(data.transactionId)
+        && data.amount is number && data.amount >= 0 && data.amount <= 10000000
+        && isValidString(data.currency, 3, 3) && data.currency.matches('^[A-Z]{3}$')
+        && isValidString(data.merchantName, 1, 120)
+        && isValidString(data.merchantCategory, 1, 64)
+        && isValidString(data.cardToken, 4, 64)
+        && isValidString(data.country, 2, 3)
+        && data.riskScore is number && data.riskScore >= 0 && data.riskScore <= 1
+        && data.decision in ['APPROVE', 'REVIEW', 'BLOCK']
+        && data.triageStatus in ['OPEN', 'ESCALATED', 'CONFIRMED_FRAUD', 'FALSE_POSITIVE']
+        && isValidId(data.modelVersionId) && data.modelVersionId.size() <= 64
+        && isValidString(data.topReason, 1, 200)
+        && isValidString(data.analystNotes, 0, 500)
+        && isValidString(data.triagedBy, 0, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidModelVersion(data) {
+      return data.keys().hasAll([
+          'versionId', 'ownerId', 'name', 'algorithm', 'stage',
+          'rocAuc', 'prAuc', 'f1Score', 'precision', 'recall',
+          'falsePositiveRate', 'trainingSamples', 'featureSetHash',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'versionId', 'ownerId', 'name', 'algorithm', 'stage',
+          'rocAuc', 'prAuc', 'f1Score', 'precision', 'recall',
+          'falsePositiveRate', 'trainingSamples', 'featureSetHash',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.versionId) && data.versionId.size() <= 64
+        && isValidId(data.ownerId)
+        && isValidString(data.name, 1, 100)
+        && isValidString(data.algorithm, 1, 80)
+        && data.stage in ['champion', 'challenger', 'staging', 'archived']
+        && data.rocAuc is number && data.rocAuc >= 0 && data.rocAuc <= 1
+        && data.prAuc is number && data.prAuc >= 0 && data.prAuc <= 1
+        && data.f1Score is number && data.f1Score >= 0 && data.f1Score <= 1
+        && data.precision is number && data.precision >= 0 && data.precision <= 1
+        && data.recall is number && data.recall >= 0 && data.recall <= 1
+        && data.falsePositiveRate is number && data.falsePositiveRate >= 0 && data.falsePositiveRate <= 1
+        && data.trainingSamples is number && data.trainingSamples >= 0 && data.trainingSamples <= 100000000
+        && isValidId(data.featureSetHash) && data.featureSetHash.size() >= 4 && data.featureSetHash.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRetrainingRun(data) {
+      return data.keys().hasAll([
+          'runId', 'ownerId', 'triggerReason', 'triggerType', 'status',
+          'candidateVersionId', 'psiAtTrigger', 'prAucDelta', 'durationMs',
+          'promoted', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'runId', 'ownerId', 'triggerReason', 'triggerType', 'status',
+          'candidateVersionId', 'psiAtTrigger', 'prAucDelta', 'durationMs',
+          'promoted', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.runId) && data.runId.size() <= 64
+        && isValidId(data.ownerId)
+        && isValidString(data.triggerReason, 1, 200)
+        && data.triggerType in ['DRIFT_THRESHOLD', 'SCHEDULED', 'MANUAL', 'FEEDBACK_VOLUME']
+        && data.status in ['RUNNING', 'SUCCEEDED', 'REJECTED_BY_GATE', 'FAILED']
+        && isValidId(data.candidateVersionId) && data.candidateVersionId.size() <= 64
+        && data.psiAtTrigger is number && data.psiAtTrigger >= 0 && data.psiAtTrigger <= 10
+        && data.prAucDelta is number && data.prAucDelta >= -1 && data.prAucDelta <= 1
+        && data.durationMs is number && data.durationMs >= 0 && data.durationMs <= 86400000
+        && data.promoted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMlopsPolicy(data) {
+      return data.keys().hasAll([
+          'ownerId', 'reviewThreshold', 'blockThreshold', 'psiRetrainThreshold',
+          'canaryTrafficPercent', 'minPrAucGate', 'maxFprGate',
+          'autoRetrainEnabled', 'autoPromoteEnabled', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'reviewThreshold', 'blockThreshold', 'psiRetrainThreshold',
+          'canaryTrafficPercent', 'minPrAucGate', 'maxFprGate',
+          'autoRetrainEnabled', 'autoPromoteEnabled', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.reviewThreshold is number && data.reviewThreshold >= 0.05 && data.reviewThreshold <= 0.95
+        && data.blockThreshold is number && data.blockThreshold > data.reviewThreshold && data.blockThreshold <= 0.99
+        && data.psiRetrainThreshold is number && data.psiRetrainThreshold >= 0.05 && data.psiRetrainThreshold <= 1.0
+        && data.canaryTrafficPercent is number && data.canaryTrafficPercent >= 0 && data.canaryTrafficPercent <= 50
+        && data.minPrAucGate is number && data.minPrAucGate >= 0.5 && data.minPrAucGate <= 0.99
+        && data.maxFprGate is number && data.maxFprGate >= 0.001 && data.maxFprGate <= 0.25
+        && data.autoRetrainEnabled is bool
+        && data.autoPromoteEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'logId', 'ownerId', 'actorEmail', 'action', 'targetId',
+          'summary', 'severity', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'logId', 'ownerId', 'actorEmail', 'action', 'targetId',
+          'summary', 'severity', 'createdAt'
+        ])
+        && isValidId(data.logId)
+        && isValidId(data.ownerId)
+        && isValidString(data.actorEmail, 3, 200)
+        && isValidString(data.action, 1, 80)
+        && isValidId(data.targetId)
+        && isValidString(data.summary, 1, 300)
+        && data.severity in ['INFO', 'WARNING', 'CRITICAL']
+        && data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && request.auth.uid == userId
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && (incoming().role == 'analyst' || (incoming().role == 'admin' && isAdmin()))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])) ||
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified()
+        && isValidId(adminId)
+        && isValidAdminRecord(incoming())
+        && isAdmin()
+        && incoming().uid == adminId
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    match /fraud_alerts/{alertId} {
+      allow get: if isValidId(alertId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(alertId)
+        && isValidFraudAlert(incoming())
+        && incoming().alertId == alertId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(alertId)
+        && isValidFraudAlert(incoming())
+        && incoming().alertId == existing().alertId
+        && incoming().ownerId == existing().ownerId
+        && incoming().transactionId == existing().transactionId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().ownerId == request.auth.uid
+            && existing().triageStatus in ['OPEN', 'ESCALATED']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['triageStatus', 'analystNotes', 'triagedBy', 'updatedAt'])) ||
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['triageStatus', 'analystNotes', 'triagedBy', 'decision', 'updatedAt']))
+        );
+      allow delete: if isValidId(alertId) && isAdmin();
+    }
+
+    match /model_versions/{versionId} {
+      allow get: if isValidId(versionId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(versionId)
+        && isValidModelVersion(incoming())
+        && incoming().versionId == versionId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(versionId)
+        && isValidModelVersion(incoming())
+        && incoming().versionId == existing().versionId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'updatedAt'])) ||
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'name', 'updatedAt']))
+        );
+      allow delete: if isValidId(versionId) && isAdmin();
+    }
+
+    match /retraining_runs/{runId} {
+      allow get: if isValidId(runId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(runId)
+        && isValidRetrainingRun(incoming())
+        && incoming().runId == runId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(runId)
+        && isValidRetrainingRun(incoming())
+        && incoming().runId == existing().runId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().ownerId == request.auth.uid
+            && existing().status == 'RUNNING'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'prAucDelta', 'durationMs', 'promoted', 'updatedAt'])) ||
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'prAucDelta', 'durationMs', 'promoted', 'updatedAt']))
+        );
+      allow delete: if isValidId(runId) && isAdmin();
+    }
+
+    match /mlops_policies/{policyId} {
+      allow get: if isValidId(policyId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(policyId)
+        && isValidMlopsPolicy(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(policyId)
+        && isValidMlopsPolicy(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'reviewThreshold', 'blockThreshold', 'psiRetrainThreshold',
+          'canaryTrafficPercent', 'minPrAucGate', 'maxFprGate',
+          'autoRetrainEnabled', 'autoPromoteEnabled', 'updatedAt'
+        ]);
+      allow delete: if isValidId(policyId) && isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().logId == logId
+        && incoming().ownerId == request.auth.uid
+        && incoming().actorEmail == request.auth.token.email
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

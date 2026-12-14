@@ -1,0 +1,6 @@
+{
+  "name": "Veridian Risk — Payment Fraud ML & MLOps Platform",
+  "description": "Real-time machine learning payment fraud detection engine with feature drift monitoring, Champion/Challenger model registry, automated retraining pipelines, and analyst alert triage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

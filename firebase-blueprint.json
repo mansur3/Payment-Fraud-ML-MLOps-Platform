@@ -1,0 +1,482 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated analyst or ML engineer profile with strictly isolated PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["analyst", "ml_engineer", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted server/admin role membership document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "FraudAlert": {
+      "title": "FraudAlert",
+      "description": "Flagged payment transaction requiring or resolved by analyst triage.",
+      "type": "object",
+      "properties": {
+        "alertId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "transactionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "merchantName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "merchantCategory": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "cardToken": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64
+        },
+        "country": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 3
+        },
+        "riskScore": {
+          "type": "number"
+        },
+        "decision": {
+          "type": "string",
+          "enum": ["APPROVE", "REVIEW", "BLOCK"]
+        },
+        "triageStatus": {
+          "type": "string",
+          "enum": ["OPEN", "ESCALATED", "CONFIRMED_FRAUD", "FALSE_POSITIVE"]
+        },
+        "modelVersionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topReason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "analystNotes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "triagedBy": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "alertId",
+        "ownerId",
+        "transactionId",
+        "amount",
+        "currency",
+        "merchantName",
+        "merchantCategory",
+        "cardToken",
+        "country",
+        "riskScore",
+        "decision",
+        "triageStatus",
+        "modelVersionId",
+        "topReason",
+        "analystNotes",
+        "triagedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ModelVersion": {
+      "title": "ModelVersion",
+      "description": "Registered ML fraud detection model artifact metadata and validation metrics.",
+      "type": "object",
+      "properties": {
+        "versionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "algorithm": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "stage": {
+          "type": "string",
+          "enum": ["champion", "challenger", "staging", "archived"]
+        },
+        "rocAuc": {
+          "type": "number"
+        },
+        "prAuc": {
+          "type": "number"
+        },
+        "f1Score": {
+          "type": "number"
+        },
+        "precision": {
+          "type": "number"
+        },
+        "recall": {
+          "type": "number"
+        },
+        "falsePositiveRate": {
+          "type": "number"
+        },
+        "trainingSamples": {
+          "type": "number"
+        },
+        "featureSetHash": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "versionId",
+        "ownerId",
+        "name",
+        "algorithm",
+        "stage",
+        "rocAuc",
+        "prAuc",
+        "f1Score",
+        "precision",
+        "recall",
+        "falsePositiveRate",
+        "trainingSamples",
+        "featureSetHash",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RetrainingRun": {
+      "title": "RetrainingRun",
+      "description": "Automated or manually triggered MLOps continuous training pipeline execution.",
+      "type": "object",
+      "properties": {
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "triggerReason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "triggerType": {
+          "type": "string",
+          "enum": ["DRIFT_THRESHOLD", "SCHEDULED", "MANUAL", "FEEDBACK_VOLUME"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["RUNNING", "SUCCEEDED", "REJECTED_BY_GATE", "FAILED"]
+        },
+        "candidateVersionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "psiAtTrigger": {
+          "type": "number"
+        },
+        "prAucDelta": {
+          "type": "number"
+        },
+        "durationMs": {
+          "type": "number"
+        },
+        "promoted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "runId",
+        "ownerId",
+        "triggerReason",
+        "triggerType",
+        "status",
+        "candidateVersionId",
+        "psiAtTrigger",
+        "prAucDelta",
+        "durationMs",
+        "promoted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MlopsPolicy": {
+      "title": "MlopsPolicy",
+      "description": "Governance thresholds for fraud decisions, drift triggers, and automated retraining.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reviewThreshold": {
+          "type": "number"
+        },
+        "blockThreshold": {
+          "type": "number"
+        },
+        "psiRetrainThreshold": {
+          "type": "number"
+        },
+        "canaryTrafficPercent": {
+          "type": "number"
+        },
+        "minPrAucGate": {
+          "type": "number"
+        },
+        "maxFprGate": {
+          "type": "number"
+        },
+        "autoRetrainEnabled": {
+          "type": "boolean"
+        },
+        "autoPromoteEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "reviewThreshold",
+        "blockThreshold",
+        "psiRetrainThreshold",
+        "canaryTrafficPercent",
+        "minPrAucGate",
+        "maxFprGate",
+        "autoRetrainEnabled",
+        "autoPromoteEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable security and governance audit trail entry.",
+      "type": "object",
+      "properties": {
+        "logId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["INFO", "WARNING", "CRITICAL"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "logId",
+        "ownerId",
+        "actorEmail",
+        "action",
+        "targetId",
+        "summary",
+        "severity",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile isolated to owner or admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted administrator membership registry."
+    },
+    "/fraud_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/FraudAlert" },
+      "description": "Flagged payment fraud alerts and analyst triage records."
+    },
+    "/model_versions/{versionId}": {
+      "schema": { "$ref": "#/entities/ModelVersion" },
+      "description": "Registered ML fraud model versions and validation telemetry."
+    },
+    "/retraining_runs/{runId}": {
+      "schema": { "$ref": "#/entities/RetrainingRun" },
+      "description": "Continuous training pipeline runs and quality gate outcomes."
+    },
+    "/mlops_policies/{policyId}": {
+      "schema": { "$ref": "#/entities/MlopsPolicy" },
+      "description": "Workspace fraud threshold and automated retraining governance policies."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable append-only audit log for compliance and security."
+    }
+  }
+}
